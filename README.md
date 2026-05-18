@@ -5,7 +5,7 @@
 [![License: BSL 1.1](https://img.shields.io/badge/License-BSL%201.1-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-green.svg)](.nvmrc)
 
-[Landing Page](https://sunshinetech.com.au/pr-notify.html) | [Privacy Policy](https://sunshinetech.com.au/pr-notify-privacy.html) | [Support](https://github.com/sunshine-techworks/pr-notifier/issues)
+[Landing Page](https://sunshinetech.com.au/pr-notify.html) | [Privacy Policy](https://sunshinetech.com.au/pr-notify-privacy.html) | [Support](mailto:support@sunshinetech.com.au) | [GitHub issues](https://github.com/sunshine-techworks/pr-notifier/issues)
 
 ---
 
@@ -240,7 +240,7 @@ You are free to use, modify, and self-host PR Notify for your own organization. 
 
 Each version converts to the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) four years after its release.
 
-For commercial licensing inquiries, please [contact us](https://github.com/sunshine-techworks/pr-notifier/issues).
+For commercial licensing inquiries, please [contact us](mailto:support@sunshinetech.com.au).
 
 ---
 
