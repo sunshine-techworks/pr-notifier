@@ -156,6 +156,7 @@ PR Notify can be self-hosted on your own AWS account under the BSL 1.1 license.
 - AWS account with CLI configured
 - A GitHub App (for receiving webhook events)
 - A Slack App (for sending notifications)
+- A domain you control (for the API custom domain) -- the deploy expects TLS 1.2+ on the public endpoint, which AWS only enforces on custom domains, not the default `execute-api` URL
 
 ### Setup Steps
 
@@ -168,7 +169,20 @@ PR Notify can be self-hosted on your own AWS account under the BSL 1.1 license.
    - Enable App Home, Event Subscriptions (`app_home_opened`, `app_uninstalled`, `tokens_revoked`), and Interactivity
    - Create the `/pr-notify` slash command
 
-3. **Store secrets in AWS SSM Parameter Store**
+3. **Provision an ACM certificate for the API subdomain** (in `us-east-1`)
+
+   The CDK hard-codes the API subdomain as `pr-notify-api.sunshinetech.com.au`; change `API_DOMAIN_NAME` in `packages/infra/src/constructs/api.ts` to your own subdomain.
+
+   ```bash
+   aws acm request-certificate \
+     --domain-name pr-notify-api.your-domain.example \
+     --validation-method DNS \
+     --region us-east-1
+   ```
+
+   AWS returns a CNAME validation record. Add it at your DNS registrar and wait for ACM to mark the cert as `ISSUED`. Note the certificate ARN.
+
+4. **Store secrets in AWS SSM Parameter Store**
    ```bash
    aws ssm put-parameter --name /pr-notify/slack-bot-token --type String --value "xoxb-..."
    aws ssm put-parameter --name /pr-notify/slack-signing-secret --type String --value "..."
@@ -178,15 +192,21 @@ PR Notify can be self-hosted on your own AWS account under the BSL 1.1 license.
    aws ssm put-parameter --name /pr-notify/slack-app-id --type String --value "..."
    # Owner Slack user ID, used by alert-notifier to deliver CloudWatch alarm DMs
    aws ssm put-parameter --name /pr-notify/owner-slack-user-id --type String --value "U..."
+   # ARN of the issued ACM cert for the API subdomain
+   aws ssm put-parameter --name /pr-notify/api-cert-arn --type String --value "arn:aws:acm:us-east-1:..."
    ```
 
-4. **Deploy**
+5. **Deploy**
    ```bash
    pnpm build
    pnpm deploy
    ```
 
-5. **Configure URLs** -- update your GitHub App and Slack App with the API Gateway endpoints from the CDK output
+6. **Point DNS at API Gateway**
+
+   After the deploy, the stack output `ApiCustomDomainCnameTarget` contains the regional API Gateway hostname (e.g. `d-xxxx.execute-api.us-east-1.amazonaws.com`). At your DNS registrar, add a CNAME record for `pr-notify-api.your-domain.example` pointing at that target.
+
+7. **Configure URLs** -- update your GitHub App and Slack App with the URLs from the stack output (`GitHubWebhookUrl`, `SlackCommandsUrl`, `SlackEventsUrl`, `SlackOAuthAuthorizeUrl`, `SlackOAuthCallbackUrl`). They all use the custom domain.
 
 ### Environment Variables
 
