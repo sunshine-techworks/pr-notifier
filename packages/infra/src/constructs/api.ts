@@ -66,9 +66,14 @@ export class ApiConstruct extends cdk.NestedStack {
       },
       deployOptions: {
         stageName: 'prod',
-        // Enable CloudWatch logging for debugging
-        loggingLevel: apigateway.MethodLoggingLevel.INFO,
-        dataTraceEnabled: true,
+        // ERROR-only logging + dataTraceEnabled disabled keeps customer PII
+        // out of CloudWatch. dataTraceEnabled logs full request/response
+        // bodies (GitHub webhook payloads, Slack event payloads, OAuth
+        // codes), which would be a privacy regression for any workspace
+        // that installs the app. Lambda handlers still emit their own
+        // structured logs separately for debugging.
+        loggingLevel: apigateway.MethodLoggingLevel.ERROR,
+        dataTraceEnabled: false,
         metricsEnabled: true,
       },
       // Enable CORS for Slack interactions
