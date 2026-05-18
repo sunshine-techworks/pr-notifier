@@ -1,6 +1,8 @@
 import * as cdk from 'aws-cdk-lib'
 import * as apigateway from 'aws-cdk-lib/aws-apigateway'
+import * as acm from 'aws-cdk-lib/aws-certificatemanager'
 import * as lambda from 'aws-cdk-lib/aws-lambda'
+import * as ssm from 'aws-cdk-lib/aws-ssm'
 import type { Construct } from 'constructs'
 
 export interface ApiConstructProps {
@@ -10,9 +12,19 @@ export interface ApiConstructProps {
   slackOAuthLambda: lambda.Function
 }
 
+/** Custom domain the public API answers on. Hard-coded because Slack and
+ * GitHub app config carry this URL too; changing it requires manual updates
+ * on those providers and is intentionally not a runtime knob. */
+const API_DOMAIN_NAME = 'pr-notify-api.sunshinetech.com.au'
+
 /**
  * API Gateway construct for PR Notify
- * Creates REST API with routes for GitHub webhooks and Slack interactions
+ *
+ * Creates a REST API with routes for GitHub webhooks and Slack interactions,
+ * fronted by a custom domain with TLS 1.2-only. The custom domain is required
+ * because the default `<id>.execute-api.<region>.amazonaws.com` endpoint
+ * permits TLS 1.0/1.1 negotiation for backward compatibility and AWS does not
+ * expose a knob to disable it -- Slack's Marketplace review rejects that.
  */
 export class ApiConstruct extends cdk.NestedStack {
   public readonly api: apigateway.RestApi
@@ -20,10 +32,38 @@ export class ApiConstruct extends cdk.NestedStack {
   constructor(scope: Construct, id: string, props: ApiConstructProps) {
     super(scope, id)
 
-    // Create REST API with sensible defaults
+    // Cert ARN is provisioned manually because the sunshinetech.com.au DNS
+    // is not in Route 53; ACM validation CNAMEs are added at the registrar
+    // before deploy. Storing the ARN in SSM keeps the deploy declarative.
+    const apiCertArn = ssm.StringParameter.fromStringParameterName(
+      this,
+      'ApiCertArnParam',
+      '/pr-notify/api-cert-arn',
+    )
+
+    const apiCertificate = acm.Certificate.fromCertificateArn(
+      this,
+      'ApiCertificate',
+      apiCertArn.stringValue,
+    )
+
+    // Create REST API as REGIONAL so the cert lives in the same region as
+    // the API and there's no CloudFront layer in the request path.
     this.api = new apigateway.RestApi(this, 'PrNotifyApi', {
       restApiName: 'PR Notify API',
       description: 'API Gateway for PR Notify webhooks and Slack interactions',
+      endpointConfiguration: {
+        types: [apigateway.EndpointType.REGIONAL],
+      },
+      // RestApi.domainName creates both the DomainName resource and the
+      // BasePathMapping that wires this API to it; no separate constructs
+      // needed. TLS_1_2 here is what Slack's scanner verifies.
+      domainName: {
+        domainName: API_DOMAIN_NAME,
+        certificate: apiCertificate,
+        endpointType: apigateway.EndpointType.REGIONAL,
+        securityPolicy: apigateway.SecurityPolicy.TLS_1_2,
+      },
       deployOptions: {
         stageName: 'prod',
         // Enable CloudWatch logging for debugging
@@ -103,34 +143,53 @@ export class ApiConstruct extends cdk.NestedStack {
       }),
     )
 
-    // Output the API endpoint URLs
+    // --- Outputs ---
+
+    // Public base URL clients should use. Always the custom domain.
+    const publicBaseUrl = `https://${API_DOMAIN_NAME}`
+
+    // The non-null assertion is safe: we passed `domainName` to RestApi above,
+    // so CDK guarantees the DomainName resource exists on this.api.
+    const customDomain = this.api.domainName
+    if (!customDomain) {
+      throw new Error('Expected RestApi.domainName to be defined when domainName prop is set')
+    }
+
     new cdk.CfnOutput(this, 'ApiEndpoint', {
-      value: this.api.url,
-      description: 'Base URL for PR Notify API',
+      value: publicBaseUrl,
+      description: 'Public base URL for PR Notify API',
+    })
+
+    // DNS target the operator adds at the registrar as a CNAME for
+    // pr-notify-api.sunshinetech.com.au -- regional API Gateways expose
+    // domainNameAliasDomainName for this purpose.
+    new cdk.CfnOutput(this, 'ApiCustomDomainCnameTarget', {
+      value: customDomain.domainNameAliasDomainName,
+      description: `CNAME target to set at the DNS registrar for ${API_DOMAIN_NAME}`,
     })
 
     new cdk.CfnOutput(this, 'GitHubWebhookUrl', {
-      value: `${this.api.url}webhooks/github`,
+      value: `${publicBaseUrl}/webhooks/github`,
       description: 'URL to configure in GitHub App webhook settings',
     })
 
     new cdk.CfnOutput(this, 'SlackCommandsUrl', {
-      value: `${this.api.url}slack/commands`,
+      value: `${publicBaseUrl}/slack/commands`,
       description: 'URL to configure in Slack App slash command settings',
     })
 
     new cdk.CfnOutput(this, 'SlackEventsUrl', {
-      value: `${this.api.url}slack/events`,
+      value: `${publicBaseUrl}/slack/events`,
       description: 'URL to configure in Slack App Event Subscriptions',
     })
 
     new cdk.CfnOutput(this, 'SlackOAuthAuthorizeUrl', {
-      value: `${this.api.url}slack/oauth/authorize`,
+      value: `${publicBaseUrl}/slack/oauth/authorize`,
       description: 'URL for "Add to Slack" button',
     })
 
     new cdk.CfnOutput(this, 'SlackOAuthCallbackUrl', {
-      value: `${this.api.url}slack/oauth/callback`,
+      value: `${publicBaseUrl}/slack/oauth/callback`,
       description: 'URL to configure as OAuth Redirect URL in Slack App',
     })
   }
