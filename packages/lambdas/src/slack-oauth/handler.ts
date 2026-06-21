@@ -22,6 +22,19 @@ const workspaceService = new WorkspaceServiceImpl(workspaceDao)
 const logger = new ConsoleLogger()
 
 /**
+ * Builds the public OAuth callback URL for the given request host.
+ *
+ * The redirect URI must byte-match the URL Slack calls back to and the one
+ * registered in the Slack app settings. The public custom domain maps the
+ * root path straight to the API Gateway stage via a base path mapping, so the
+ * stage name must NOT appear here -- the callback lives at
+ * /slack/oauth/callback, not /<stage>/slack/oauth/callback.
+ */
+export function buildOAuthRedirectUri(host: string): string {
+  return `https://${host}/slack/oauth/callback`
+}
+
+/**
  * Lambda handler for Slack OAuth 2.0 install flow.
  * Routes GET /slack/oauth/authorize and GET /slack/oauth/callback.
  */
@@ -31,11 +44,10 @@ export async function handler(
   try {
     const path = event.path
 
-    // Build the redirect URI from the current request context so it
-    // matches the URL Slack will callback to
+    // Derive the redirect URI from the request Host header so it works for the
+    // hosted custom domain and for any self-hosted domain without extra config.
     const host = event.headers['Host'] ?? event.headers['host'] ?? ''
-    const stage = event.requestContext.stage
-    const redirectUri = `https://${host}/${stage}/slack/oauth/callback`
+    const redirectUri = buildOAuthRedirectUri(host)
 
     const oauthService = new OAuthServiceImpl(SLACK_CLIENT_ID, SLACK_CLIENT_SECRET, redirectUri)
 
