@@ -66,6 +66,11 @@ export class LambdasConstruct extends cdk.NestedStack {
       'SlackAppIdParam',
       '/pr-notify/slack-app-id',
     )
+    const oauthStateSecret = ssm.StringParameter.fromStringParameterName(
+      this,
+      'OAuthStateSecretParam',
+      '/pr-notify/oauth-state-secret',
+    )
 
     // Shared Lambda configuration for existing handlers.
     // SLACK_BOT_TOKEN remains as a fallback during migration to per-workspace tokens.
@@ -168,6 +173,7 @@ export class LambdasConstruct extends cdk.NestedStack {
         SLACK_CLIENT_ID: slackClientId.stringValue,
         SLACK_CLIENT_SECRET: slackClientSecret.stringValue,
         SLACK_APP_ID: slackAppId.stringValue,
+        OAUTH_STATE_SECRET: oauthStateSecret.stringValue,
       },
     })
 

@@ -190,6 +190,7 @@ PR Notify can be self-hosted on your own AWS account under the BSL 1.1 license.
    aws ssm put-parameter --name /pr-notify/slack-client-id --type String --value "..."
    aws ssm put-parameter --name /pr-notify/slack-client-secret --type String --value "..."
    aws ssm put-parameter --name /pr-notify/slack-app-id --type String --value "..."
+   aws ssm put-parameter --name /pr-notify/oauth-state-secret --type String --value "$(openssl rand -base64 48)"
    # Owner Slack user ID, used by alert-notifier to deliver CloudWatch alarm DMs
    aws ssm put-parameter --name /pr-notify/owner-slack-user-id --type String --value "U..."
    # ARN of the issued ACM cert for the API subdomain
@@ -222,6 +223,7 @@ PR Notify can be self-hosted on your own AWS account under the BSL 1.1 license.
 | `SLACK_CLIENT_ID`        | Slack OAuth client ID                     | slack-oauth                            |
 | `SLACK_CLIENT_SECRET`    | Slack OAuth client secret                 | slack-oauth                            |
 | `SLACK_APP_ID`           | Slack app ID (for OAuth redirect)         | slack-oauth                            |
+| `OAUTH_STATE_SECRET`     | HMAC key that signs the OAuth `state`     | slack-oauth                            |
 | `ALERT_SLACK_BOT_TOKEN`  | Bot token used for alarm DMs (often same) | alert-notifier                         |
 | `OWNER_SLACK_USER_ID`    | Slack user ID that receives alarm DMs     | alert-notifier                         |
 
