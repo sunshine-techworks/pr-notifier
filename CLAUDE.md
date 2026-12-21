@@ -41,7 +41,7 @@ PR Notify is a Slack app that sends personalized GitHub PR notifications via DM.
 1. GitHub webhook → API Gateway → `webhook-ingest` Lambda → SQS queue
 2. SQS → `notification-processor` Lambda → Slack DM. The first notification per (user, PR) posts top-level and the parent `ts` is recorded in `pr-notify-pr-threads` (TTL 30d); subsequent notifications post as thread replies.
 3. Slack commands/events → API Gateway → `slack-commands`/`slack-events` Lambda → DynamoDB
-4. Slack OAuth install → `slack-oauth` Lambda → workspaces table (per-workspace bot token)
+4. Slack OAuth install → `slack-oauth` Lambda → workspaces table (per-workspace bot token). The install flow signs `state` and binds it to an HttpOnly cookie that the callback checks before the code exchange.
 5. CloudWatch alarm → SNS → `alert-notifier` Lambda → owner Slack DM
 
 ### Key Patterns

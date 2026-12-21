@@ -17,11 +17,12 @@ export class OAuthServiceImpl implements OAuthService {
     private readonly redirectUri: string,
   ) {}
 
-  getAuthorizationUrl(): string {
+  getAuthorizationUrl(state: string): string {
     const params = new URLSearchParams({
       client_id: this.clientId,
       scope: BOT_SCOPES,
       redirect_uri: this.redirectUri,
+      state,
     })
     return `${SLACK_OAUTH_AUTHORIZE_URL}?${params.toString()}`
   }

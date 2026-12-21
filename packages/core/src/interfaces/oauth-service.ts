@@ -15,9 +15,10 @@ export interface OAuthExchangeResult {
  */
 export interface OAuthService {
   /**
-   * Build the Slack OAuth authorization URL that users visit to install the app.
+   * Use this when redirecting a user to Slack to install the app.
+   * The caller supplies `state` and must verify it again on the callback to block forged requests.
    */
-  getAuthorizationUrl(): string
+  getAuthorizationUrl(state: string): string
 
   /**
    * Exchange an authorization code (from Slack's callback) for a bot access token.
