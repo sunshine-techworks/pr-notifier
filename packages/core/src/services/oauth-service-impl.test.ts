@@ -17,13 +17,21 @@ describe('OAuthServiceImpl', () => {
   })
 
   describe('getAuthorizationUrl', () => {
-    it('constructs URL with client_id, scope, and redirect_uri', () => {
-      const url = service.getAuthorizationUrl()
+    it('constructs URL with client_id, scope, redirect_uri and state', () => {
+      const url = service.getAuthorizationUrl('abc.def')
 
       expect(url).toContain('https://slack.com/oauth/v2/authorize')
       expect(url).toContain('client_id=test-client-id')
       expect(url).toContain('scope=chat%3Awrite%2Ccommands%2Cusers%3Aread')
       expect(url).toContain(`redirect_uri=${encodeURIComponent(redirectUri)}`)
+      expect(url).toContain('state=abc.def')
+    })
+
+    it('URL-encodes reserved characters in state', () => {
+      const url = service.getAuthorizationUrl('a b&c=d')
+
+      expect(new URL(url).searchParams.get('state')).toBe('a b&c=d')
+      expect(url).not.toContain('state=a b&c=d')
     })
   })
 
